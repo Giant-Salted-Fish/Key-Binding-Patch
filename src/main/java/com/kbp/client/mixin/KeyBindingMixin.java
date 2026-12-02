@@ -236,12 +236,33 @@ public abstract class KeyBindingMixin implements IKeyBindingImpl, IPatchedKeyBin
 	@Overwrite( remap = false )
 	public boolean isActiveAndMatches( int key_code )
 	{
-		return (
+		final ImmutableSet< Integer > cmb = this.getCmbKeys();
+		final boolean pressed = (
 			key_code != Keyboard.KEY_NONE
 			&& key_code == this.getKeyCode()
-			&& this.getCmbKeys().stream().allMatch( IKeyBindingImpl::isKeyDown )
+			&& cmb.stream().allMatch( IKeyBindingImpl::isKeyDown )
 			&& this.getKeyConflictContext().isActive()
 		);
+		if ( !pressed ) {
+			return false;
+		}
+
+		// Check whether any higher-priority keybinds exist that occlude this one
+		for ( final KeyBinding okb : HASH.lookupAll( key_code ) )
+		{
+			final ImmutableSet< Integer > ocmb = ( ( KeyBindingMixin ) ( Object ) okb ).getCmbKeys();
+			if ( ocmb.size() <= cmb.size() || !ocmb.containsAll( cmb ) ) {
+				continue;
+			}
+			for ( final Integer ocmb_key : ocmb )
+			{
+				if ( !cmb.contains( ocmb_key ) && IKeyBindingImpl.isKeyDown( ocmb_key ) ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
 	}
 	
 	/**
